@@ -18,7 +18,7 @@ class WeatherAgent:
         print(f"Hoy es {now}")
         print("=" * 40)
         print("\nBienvenido. ¿En qué puedo ayudarte?")
-        print(f"Escribe {' o '.join(self.EXIT_COMMANDS)} para terminar.\n")
+        print(f"Escribe {' o '.join(self.config.EXIT_COMMANDS)} para terminar.\n")
 
     def run(self) -> None:
         self._print_welcome()
@@ -26,7 +26,7 @@ class WeatherAgent:
             user_input = input("User: ").strip()
             if not user_input:
                 continue
-            if user_input.lower() in self.EXIT_COMMANDS:
+            if user_input.lower() in self.config.EXIT_COMMANDS:
                 print("¡Hasta luego!")
                 break
             response = self.agent.invoke(user_input)

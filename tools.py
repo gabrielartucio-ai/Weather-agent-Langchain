@@ -1,5 +1,7 @@
 import requests
 from langchain.tools import tool
+from tenacity import retry, stop_after_attempt, wait_exponential
+
 
 class Tools:
 
@@ -16,10 +18,15 @@ class Tools:
             f"https://geocoding-api.open-meteo.com/v1/search"
             f"?name={city_encoded}&count=1&language=es&format=json"
         )
-        try:
+
+        @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+        def _call():
             response = requests.get(url, timeout=30)
             response.raise_for_status()
             return response.json()
+
+        try:
+            return _call()
         except Exception as e:
             print(f"[WeatherTools] Error en get_coordinates para '{city}': {e}")
             return {"error": f"No se pudieron obtener coordenadas para '{city}'"}
@@ -36,13 +43,18 @@ class Tools:
         params = {
             "latitude": lat,
             "longitude": long,
-            "current_weather": "true",
+            "current_weather": True,
             "timezone": "auto",
         }
-        try:
+
+        @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+        def _call():
             response = requests.get(url, params=params, timeout=30)
             response.raise_for_status()
             return response.json()
+
+        try:
+            return _call()
         except Exception as e:
             print(f"[WeatherTools] Error en get_weather_api lat={lat} lon={long}: {e}")
             return {"error": f"No se pudo obtener el clima para lat={lat}, lon={long}"}

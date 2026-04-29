@@ -1,5 +1,4 @@
 class ConfigApp:
-    """Centraliza todas las constantes de configuración de la aplicación."""
 
     TIMEZONE = "America/Montevideo"
     MODEL = "qwen/qwen3-32b"
