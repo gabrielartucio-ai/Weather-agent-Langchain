@@ -1,5 +1,5 @@
 from langchain.chat_models import init_chat_model
-from langgraph.prebuilt import create_react_agent
+from langchain.agents import create_agent  
 from langgraph.checkpoint.memory import InMemorySaver
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,10 +12,10 @@ class Agent:
         self.config = config
         self._model = init_chat_model(config.MODEL, model_provider=config.MODEL_PROVIDER)
         self._checkpointer = InMemorySaver()
-        self._agent = create_react_agent(
-            model=self._model,
+        self._agent = create_agent(
+            self._model,
             tools=Tools.as_list(),
-            prompt=self._build_system_prompt(),
+            system_prompt=self._build_system_prompt(),
             checkpointer=self._checkpointer
         )
         self._run_config = {"configurable": {"thread_id": config.THREAD_ID}}
