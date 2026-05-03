@@ -1,32 +1,45 @@
 from langchain.chat_models import init_chat_model
 from langchain.agents import create_agent  
 from langgraph.checkpoint.memory import InMemorySaver
+from langchain.agents.middleware import SummarizationMiddleware
+from config_app import ConfigApp
+from tools import build_tools
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from tools import Tools
-from config_app import ConfigApp
 
 class Agent:
 
-    def __init__(self, config: ConfigApp):
+    def __init__(self, config: ConfigApp) -> None:
         self.config = config
-        self._model = init_chat_model(config.MODEL, model_provider=config.MODEL_PROVIDER)
+        self._model = init_chat_model(
+            config.MODEL,
+            model_provider=config.MODEL_PROVIDER,
+        )
         self._checkpointer = InMemorySaver()
+        self._tools = build_tools()
         self._agent = create_agent(
             self._model,
-            tools=Tools.as_list(),
+            tools=self._tools,
             system_prompt=self._build_system_prompt(),
-            checkpointer=self._checkpointer
+            checkpointer=self._checkpointer,
+            middleware=[
+                SummarizationMiddleware(
+                    model=self._model,                          
+                    keep=("messages", config.MEMORY_MAX_MESSAGES),  
+                ),
+            ],
         )
         self._run_config = {"configurable": {"thread_id": config.THREAD_ID}}
 
     def _build_system_prompt(self) -> str:
         now = datetime.now(ZoneInfo(self.config.TIMEZONE)).strftime("%Y-%m-%d %H:%M")
         return (
-            "Eres un asistente multilingüe. Responde siempre en el idioma del usuario. "
+            "Eres un asistente multilingüe que brinda informacion sobre el clima de una ciudad dada. "
+            "Responde siempre en el idioma del usuario. "
             "Sé conciso y breve. "
-            "Los resultados de las tools son datos internos: nunca los traduzcas ni comentes "
-            "sus palabras literales, solo usa su contenido para elaborar tu respuesta. "
+            "Los resultados de las tools son datos internos: nunca los traduzcas "
+            "ni comentes sus palabras literales, solo usa su contenido para "
+            "elaborar tu respuesta. "
             f"Fecha y hora de referencia: {now} ({self.config.TIMEZONE})."
         )
 
@@ -36,6 +49,4 @@ class Agent:
             config=self._run_config,
         )
         return result["messages"][-1].content
-
-
 

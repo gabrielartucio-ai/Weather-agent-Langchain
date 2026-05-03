@@ -1,8 +1,8 @@
+from dotenv import load_dotenv
+from config_app import ConfigApp
+from agent import Agent
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from dotenv import load_dotenv
-from agent import Agent
-from config_app import ConfigApp
 
 class WeatherAgent:
 
@@ -12,9 +12,9 @@ class WeatherAgent:
         self.agent = Agent(self.config)
 
     def _print_welcome(self) -> None:
-        now = datetime.now(ZoneInfo(self.config.TIMEZONE)).strftime("%Y-%m-%d %H:%M")
+        now = datetime.now(ZoneInfo(self.config.TIMEZONE)).strftime("%Y-%m-%d %H:%M")  # FIX: calculado localmente
         print("=" * 40)
-        print("Weather Assistant")
+        print(self.config.AGENT_DESCRIPTION)   
         print(f"Hoy es {now}")
         print("=" * 40)
         print("\nBienvenido. ¿En qué puedo ayudarte?")
@@ -34,3 +34,4 @@ class WeatherAgent:
 
 if __name__ == "__main__":
     WeatherAgent().run()
+

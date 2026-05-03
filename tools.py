@@ -1,66 +1,66 @@
 import requests
-from langchain.tools import tool
+from langchain_core.tools import tool
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+@tool(parse_docstring=True)
+def get_coordinates(city: str) -> dict:
+    """Dado el nombre de una ciudad, devuelve sus coordenadas geográficas.
 
-class Tools:
+    Args:
+        city: Nombre de la ciudad de la que se quieren obtener las coordenadas (ej: Montevideo).
+    """
+    print(f"Calling get_coordinates tool: {city}")
+    if not city:
+        return {"error": "city is required"}
 
-    @staticmethod
-    @tool
-    def get_coordinates(city: str) -> dict:
-        """Dado el nombre de una ciudad, obtiene sus coordenadas: latitud y longitud."""
-        print(f"[WeatherTools] get_coordinates: {city}")
-        if not city:
-            return {"error": "city is required"}
+    city_encoded = city.strip().replace(" ", "+")
+    url = (
+        f"https://geocoding-api.open-meteo.com/v1/search"
+        f"?name={city_encoded}&count=1&language=es&format=json"
+    )
 
-        city_encoded = city.strip().replace(" ", "+")
-        url = (
-            f"https://geocoding-api.open-meteo.com/v1/search"
-            f"?name={city_encoded}&count=1&language=es&format=json"
-        )
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+    def _call() -> dict:
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+        return response.json()
 
-        @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
-        def _call():
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            return response.json()
+    try:
+        return _call()
+    except Exception as e:
+        return {"error": f"No se pudieron obtener coordenadas para '{city}': {e}"}
 
-        try:
-            return _call()
-        except Exception as e:
-            print(f"[WeatherTools] Error en get_coordinates para '{city}': {e}")
-            return {"error": f"No se pudieron obtener coordenadas para '{city}'"}
 
-    @staticmethod
-    @tool
-    def get_weather_api(lat: str, long: str) -> dict:
-        """Dadas las coordenadas de un lugar (latitud y longitud), obtiene el clima actual."""
-        print(f"[WeatherTools] get_weather_api: lat={lat}, lon={long}")
-        if not lat or not long:
-            return {"error": "latitude and longitude are required"}
+@tool(parse_docstring=True)
+def get_weather(lat: str, lon: str) -> dict:
+    """Dadas las coordenadas de un lugar, obtiene el clima actual.
 
-        url = "https://api.open-meteo.com/v1/forecast"
-        params = {
-            "latitude": lat,
-            "longitude": long,
-            "current_weather": True,
-            "timezone": "auto",
-        }
+    Args:
+        lat: Latitud de la ciudad obtenida con get_coordinates.
+        lon: Longitud de la ciudad obtenida con get_coordinates.
+    """
+    print(f"Calling get_weather tool: lat={lat}, lon={lon}")
+    if not lat or not lon:
+        return {"error": "latitude and longitude are required"}
 
-        @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
-        def _call():
-            response = requests.get(url, params=params, timeout=30)
-            response.raise_for_status()
-            return response.json()
+    url = "https://api.open-meteo.com/v1/forecast"
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "current_weather": True,
+        "timezone": "auto",
+    }
 
-        try:
-            return _call()
-        except Exception as e:
-            print(f"[WeatherTools] Error en get_weather_api lat={lat} lon={long}: {e}")
-            return {"error": f"No se pudo obtener el clima para lat={lat}, lon={long}"}
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+    def _call() -> dict:
+        response = requests.get(url, params=params, timeout=30)
+        response.raise_for_status()
+        return response.json()
 
-    @classmethod
-    def as_list(cls) -> list:
-        """Retorna la lista de tools lista para pasarle al agente."""
-        return [cls.get_coordinates, cls.get_weather_api]
+    try:
+        return _call()
+    except Exception as e:
+        return {"error": f"No se pudo obtener el clima para lat={lat}, lon={lon}: {e}"}
 
+def build_tools() -> list:
+    return [get_coordinates, get_weather]
